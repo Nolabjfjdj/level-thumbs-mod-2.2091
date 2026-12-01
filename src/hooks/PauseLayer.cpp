@@ -10,7 +10,7 @@
 #include "../utils/RenderTexture.hpp"
 #include "../utils/SubmissionNotes.hpp"
 
-#include <prevter.imageplus/include/api.hpp>
+#include <prevter.imageplus/api.hpp>
 
 using namespace geode::prelude;
 
