@@ -1,6 +1,5 @@
 #include "ThumbnailPopup.hpp"
 #include <chrono>
-#include <argon/argon.hpp>
 #include <fmt/format.h>
 #include <Geode/Geode.hpp>
 #include <Geode/cocos/textures/CCTextureCache.h>
@@ -707,9 +706,9 @@ void ThumbnailPopup::ccTouchEnded(CCTouch* pTouch, CCEvent* event){
     //geode::log::info("ended");
 }
 
-void ThumbnailPopup::scrollWheel(float y, float x) {
+bool ThumbnailPopup::scrollWheel(float y, float x) {
     CCNode* thumbnail = m_thumbnail;
-    if (!thumbnail) return;
+    if (!thumbnail) return false;
 
     constexpr float zoomSpeed = 0.01f;
 
@@ -718,7 +717,7 @@ void ThumbnailPopup::scrollWheel(float y, float x) {
     newScale = clip(newScale, 0.25f, 6.f);
 
     if (std::abs(newScale - oldScale) < 0.0001f)
-        return;
+        return false;
 
     CCPoint mouseWorld = getMousePos();
     CCPoint localBefore = thumbnail->convertToNodeSpace(mouseWorld);
@@ -727,4 +726,5 @@ void ThumbnailPopup::scrollWheel(float y, float x) {
     CCPoint worldAfter = thumbnail->convertToWorldSpace(localBefore);
     CCPoint diff = mouseWorld - worldAfter;
     thumbnail->setPosition(thumbnail->getPosition() + diff);
+    return true;
 }

@@ -1,7 +1,13 @@
 #pragma once
+#include <Geode/Geode.hpp>
+
+#if __has_include(<eclipse.eclipse-menu/include/config.hpp>)
 #include <eclipse.eclipse-menu/include/config.hpp>
+#define LEVEL_THUMBNAILS_HAS_ECLIPSE_CONFIG
+#endif
 
 namespace compat {
+#ifdef LEVEL_THUMBNAILS_HAS_ECLIPSE_CONFIG
     struct EclipseToggler {
         struct EclipseSetting {
             ZStringView id;
@@ -40,4 +46,11 @@ namespace compat {
         }
         return Ok(std::nullopt);
     }
+#else
+    struct EclipseToggler {};
+
+    inline geode::Result<std::optional<EclipseToggler>> getEclipse() {
+        return Ok(std::nullopt);
+    }
+#endif
 }

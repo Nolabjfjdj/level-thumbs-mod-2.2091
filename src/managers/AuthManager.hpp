@@ -1,5 +1,5 @@
 #pragma once
-#include <argon/argon.hpp>
+#include <dankmeme.argon/argon.hpp>
 #include <Geode/Geode.hpp>
 #include <Geode/utils/web.hpp>
 #include "SettingsManager.hpp"
