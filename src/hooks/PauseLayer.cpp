@@ -317,14 +317,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
         // hide practice checkpoints
         std::vector<HideGameObject> hideGameObjects;
         if (playLayer->m_isPracticeMode) {
-            if (auto current = playLayer->m_currentCheckpoint) {
-                if (auto obj = current->m_physicalCheckpointObject) {
-                    hideGameObjects.emplace_back(obj);
-                }
-            }
-
             for (auto checkpoint : playLayer->m_checkpointArray->asExt<CheckpointObject*>()) {
-                if (checkpoint == playLayer->m_currentCheckpoint) continue;
                 if (auto obj = checkpoint->m_physicalCheckpointObject) {
                     hideGameObjects.emplace_back(obj);
                 }
