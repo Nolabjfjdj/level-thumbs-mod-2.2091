@@ -99,7 +99,7 @@ AuthManager::UploadFuture AuthManager::uploadThumbnail(std::filesystem::path fil
 
     if (onProgress) onProgress("Uploading...");
 
-    GEODE_CO_UNWRAP_INTO(auto readRes, file::readBinary(filename));
+    GEODE_CO_UNWRAP_INTO(auto readRes, file::readBinary(filename.string()));
 
     auto res = co_await web::WebRequest()
         .header("Authorization", fmt::format("Bearer {}", Mod::get()->getSavedValue<std::string>("token")))
