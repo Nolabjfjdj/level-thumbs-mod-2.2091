@@ -454,9 +454,7 @@ void ThumbnailManager::evictDiskCache() {
             for (auto const& entry : paths) (void) asp::fs::remove(entry);
         }
         (void) asp::fs::remove(getCacheDirectory());
-        {
-            m_fileCache.clear();
-        }
+        m_fileCache.clear();
 
         return;
     }
