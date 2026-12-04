@@ -25,8 +25,8 @@ class $modify(LTPlayLayer, PlayLayer) {
         (void) self.setHookPriority("PlayLayer::destroyPlayer", -0x600000);
     }
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) {
+    bool init(GJGameLevel* level, bool useReplay) {
+        if (!PlayLayer::init(level, useReplay)) {
             return false;
         }
 
@@ -505,7 +505,7 @@ class $modify(ThumbnailPauseLayer, PauseLayer) {
             return;
         }
 
-        ThumbnailPopup::create(levelID, string::pathToString(saveDir), notes::buildSubmissionNote())->show();
+        ThumbnailPopup::create(levelID, saveDir.string(), notes::buildSubmissionNote())->show();
     }
 
     static void GLScalef(float x, float y, float z) {
