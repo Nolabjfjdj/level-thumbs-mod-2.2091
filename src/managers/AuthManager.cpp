@@ -76,7 +76,7 @@ static std::string getErrorMessage(web::WebResponse const& res) {
     return buf.str();
 }
 
-AuthManager::UploadFuture AuthManager::uploadThumbnail(std::filesystem::path filename, int levelID, std::string note, Function<void(ZStringView)> onProgress) {
+AuthManager::UploadFuture AuthManager::uploadThumbnail(asp::fs::Path filename, int levelID, std::string note, Function<void(ZStringView)> onProgress) {
     if (onProgress) onProgress("Logging in...");
 
     if (!this->isLoggedIn()) {
@@ -99,7 +99,7 @@ AuthManager::UploadFuture AuthManager::uploadThumbnail(std::filesystem::path fil
 
     if (onProgress) onProgress("Uploading...");
 
-    GEODE_CO_UNWRAP_INTO(auto readRes, file::readBinary(filename.string()));
+    GEODE_CO_UNWRAP_INTO(auto readRes, file::readBinary(filename));
 
     auto res = co_await web::WebRequest()
         .header("Authorization", fmt::format("Bearer {}", Mod::get()->getSavedValue<std::string>("token")))
