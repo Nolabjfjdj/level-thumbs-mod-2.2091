@@ -173,12 +173,8 @@ void ThumbnailPopup::openDiscordServerPopup(CCObject* sender) {
     }
 }
 
-static std::filesystem::path strToPath(std::string_view str) {
-#ifdef GEODE_IS_WINDOWS
-    return string::utf8ToWide(str);
-#else
-    return std::filesystem::path(str);
-#endif
+static asp::fs::Path strToPath(std::string_view str) {
+    return asp::fs::Path(str);
 }
 
 void ThumbnailPopup::runSubmissionLogic() {
