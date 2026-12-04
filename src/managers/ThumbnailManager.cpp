@@ -172,7 +172,7 @@ ThumbnailManager::FetchFuture ThumbnailManager::fetchThumbnail(int32_t levelID, 
             #ifndef DISABLE_FILE_CACHING
             if (Settings::thumbnailFileCacheLimit() != 0) {
                 auto path = getThumbnailPath(levelID, quality);
-                auto writeRes = file::writeBinary(path, data);
+                auto writeRes = file::writeBinary(path.string(), data);
                 if (!writeRes) {
                     log::warn("Failed to write thumbnail {} to disk cache: {}", path, writeRes.unwrapErr());
                 } else {
@@ -321,7 +321,7 @@ ThumbnailManager::ThumbnailKey ThumbnailManager::getThumbnailKey(int32_t levelID
 
 Result<CCImage*> ThumbnailManager::readImageFromFile(int32_t levelID, Quality quality) {
     auto path = getThumbnailPath(levelID, quality);
-    auto res = file::readBinary(path);
+    auto res = file::readBinary(path.string());
     if (!res) {
         // delete the corrupted file from cache
         log::warn("Failed to read cached thumbnail '{}': {}", path, res.unwrapErr());
