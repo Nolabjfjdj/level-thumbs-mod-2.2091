@@ -79,7 +79,7 @@ public:
         textInput->setAnchorPoint({0.f, 0.f});
         textInput->setLabelPlaceholderColor({200, 200, 200});
         textInput->setDelegate(this);
-        textInput->addTextArea(TextArea::create("", "chatFont.fnt", 1.f, 280.f, {0.5f, 0.5f}, 20.f, true));
+        textInput->addTextArea(TextArea::create("", "chatFont.fnt", 1.f, 280.f, {0.5f, 0.5f}, 20.f, true, 0));
         m_mainLayer->addChildAtPosition(textInput, Anchor::Bottom, {0, 85});
         m_textInput = textInput;
 
