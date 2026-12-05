@@ -1,6 +1,7 @@
 #include <utility>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/SettingV3.hpp>
+#include <Geode/binding/CCMenuItemSpriteExtra.hpp>
 #include <Geode/ui/Layout.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -25,20 +26,10 @@ public:
         return root.ok(std::static_pointer_cast<SettingV3>(res));
     }
 
-    bool load(matjson::Value const& json) override {
-        return true;
-    }
-
-    bool save(matjson::Value& json) const override {
-        return true;
-    }
-
-    bool isDefaultValue() const override {
-        return true;
-    }
-
+    bool load(matjson::Value const&) override { return true; }
+    bool save(matjson::Value&) const override { return true; }
+    bool isDefaultValue() const override { return true; }
     void reset() override {}
-
     SettingNodeV3* createNode(float width) override;
 };
 
@@ -51,36 +42,14 @@ protected:
         if (!SettingNodeV3::init(setting, width))
             return false;
 
-        auto linkButton = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Link"),
-            [this](auto self) {
-                ConfirmAlertLayer::create(
-                    [this](bool btn2) {
-                        if (btn2) {
-                            auto load = LoadingOverlay::create("Linking..");
-                            load->show();
-                            m_linkListener.spawn(
-                                AuthManager::get().linkAccount(m_linkTokenInput->getString()),
-                                [load](auto res) {
-                                    load->fadeOut();
-                                    if (res.isOk()) {
-                                        FLAlertLayer::create("Success!", res.unwrapOrDefault(), "OK")->show();
-                                    } else {
-                                        FLAlertLayer::create("Error!", fmt::format("<cr>{}</c>", res.unwrapErr()), "OK")->show();
-                                    }
-                                }
-                            );
-                        }
-                    },
-                    "Warning!",
-                    "This process is <cr>irreversible</c> and will link your accounts <cy>forever</c>!\nAre you sure you want to proceed?",
-                    "No", "Yes"
-                )->show();
-            }
-        );
-
         m_linkTokenInput = TextInput::create(150, "Link secret...", "bigFont.fnt");
         m_linkTokenInput->setFilter("QWERTYUIOPASDFGHJKLZXCVBNMqwertyuiopasdfghjklzxcvbnm1234567890_-.");
+
+        auto linkButton = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("Link"),
+            this,
+            menu_selector(LinkAccountSettingNode::onLinkButton)
+        );
 
         this->getButtonMenu()->addChild(m_linkTokenInput);
         this->getButtonMenu()->addChild(linkButton);
@@ -98,6 +67,30 @@ protected:
         return true;
     }
 
+    void onLinkButton(CCObject*) {
+        ConfirmAlertLayer::create(
+            [this](bool confirmed) {
+                if (!confirmed) return;
+                auto load = LoadingOverlay::create("Linking..");
+                load->show();
+                m_linkListener.spawn(
+                    AuthManager::get().linkAccount(m_linkTokenInput->getString()),
+                    [load](auto res) {
+                        load->fadeOut();
+                        if (res.isOk()) {
+                            FLAlertLayer::create("Success!", res.unwrapOrDefault(), "OK")->show();
+                        } else {
+                            FLAlertLayer::create("Error!", fmt::format("<cr>{}</c>", res.unwrapErr()), "OK")->show();
+                        }
+                    }
+                );
+            },
+            "Warning!",
+            "This process is <cr>irreversible</c> and will link your accounts <cy>forever</c>!\nAre you sure you want to proceed?",
+            "No", "Yes"
+        )->show();
+    }
+
     void updateState(CCNode* invoker) override {
         SettingNodeV3::updateState(invoker);
     }
@@ -106,17 +99,8 @@ protected:
     void onResetToDefault() override {}
 
 public:
-    std::shared_ptr<LinkAccountSetting> getSetting() const {
-        return std::static_pointer_cast<LinkAccountSetting>(SettingNodeV3::getSetting());
-    }
-
-    bool hasUncommittedChanges() const override {
-        return false;
-    }
-
-    bool hasNonDefaultValue() const override {
-        return false;
-    }
+    bool hasUncommittedChanges() const override { return false; }
+    bool hasNonDefaultValue() const override { return false; }
 
     static LinkAccountSettingNode* create(std::shared_ptr<LinkAccountSetting> setting, float width) {
         auto ret = new LinkAccountSettingNode();
