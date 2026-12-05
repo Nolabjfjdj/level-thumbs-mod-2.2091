@@ -200,6 +200,7 @@ protected:
         layout->setAxisReverse(false);
         layout->setAutoGrowAxis(1.f);
         layout->setGap(10.f);
+        this->getButtonMenu()->setContentWidth(width);
         this->getButtonMenu()->setLayout(layout);
         this->getButtonMenu()->updateLayout();
         this->getButtonMenu()->setScale(0.7f);
