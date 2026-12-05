@@ -9,25 +9,7 @@
 
 using namespace geode::prelude;
 
-enum class MyCustomEnum {
-    ValidEnumValue,
-    OtherValidEnumValue,
-};
-
-template <>
-struct matjson::Serialize<MyCustomEnum> {
-    static Result<MyCustomEnum> fromJson(const Value& value) {
-        return Ok(MyCustomEnum{});
-    }
-    static Value toJson(const MyCustomEnum& user) {
-        return makeObject({});
-    }
-};
-
-class LinkAccountSetting : public SettingBaseValueV3<MyCustomEnum> {
-protected:
-    bool m_splorgy = false;
-
+class LinkAccountSetting : public SettingV3 {
 public:
     static Result<std::shared_ptr<SettingV3>> parse(
         std::string const& key,
@@ -36,40 +18,50 @@ public:
     ) {
         auto res = std::make_shared<LinkAccountSetting>();
         auto root = checkJson(json, "LinkAccountSetting");
-        res->parseBaseProperties(key, modID, root);
-        root.has("splorgy").into(res->m_splorgy);
+        res->init(key, modID, root);
+        res->parseNameAndDescription(root);
+        res->parseEnableIf(root);
         root.checkUnknownKeys();
         return root.ok(std::static_pointer_cast<SettingV3>(res));
     }
 
+    bool load(matjson::Value const& json) override {
+        return true;
+    }
+
+    bool save(matjson::Value& json) const override {
+        return true;
+    }
+
+    bool isDefaultValue() const override {
+        return true;
+    }
+
+    void reset() override {}
+
     SettingNodeV3* createNode(float width) override;
 };
 
-template <>
-struct geode::SettingTypeForValueType<MyCustomEnum> {
-    using SettingType = LinkAccountSetting;
-};
-
-class LinkAccountSettingNode : public SettingValueNodeV3<LinkAccountSetting> {
+class LinkAccountSettingNode : public SettingNodeV3 {
 protected:
     TextInput* m_linkTokenInput = nullptr;
     TaskHolder<AuthManager::LinkResult> m_linkListener;
 
     bool init(std::shared_ptr<LinkAccountSetting> setting, float width) {
-        if (!SettingValueNodeV3::init(std::move(setting), width))
+        if (!SettingNodeV3::init(setting, width))
             return false;
 
         auto linkButton = CCMenuItemExt::createSpriteExtra(
             ButtonSprite::create("Link"),
-            [this](auto self){
+            [this](auto self) {
                 ConfirmAlertLayer::create(
-                    [this](bool btn2){
+                    [this](bool btn2) {
                         if (btn2) {
                             auto load = LoadingOverlay::create("Linking..");
                             load->show();
                             m_linkListener.spawn(
                                 AuthManager::get().linkAccount(m_linkTokenInput->getString()),
-                                [load](auto res){
+                                [load](auto res) {
                                     load->fadeOut();
                                     if (res.isOk()) {
                                         FLAlertLayer::create("Success!", res.unwrapOrDefault(), "OK")->show();
@@ -86,6 +78,7 @@ protected:
                 )->show();
             }
         );
+
         m_linkTokenInput = TextInput::create(150, "Link secret...", "bigFont.fnt");
         m_linkTokenInput->setFilter("QWERTYUIOPASDFGHJKLZXCVBNMqwertyuiopasdfghjklzxcvbnm1234567890_-.");
 
@@ -102,17 +95,36 @@ protected:
         this->getButtonMenu()->setScale(0.7f);
 
         this->updateState(nullptr);
-
         return true;
     }
 
     void updateState(CCNode* invoker) override {
-        SettingValueNodeV3::updateState(invoker);
+        SettingNodeV3::updateState(invoker);
+        auto enabled = this->getSetting()->shouldEnable();
+        m_linkTokenInput->setEnabled(enabled);
+        for (auto child : CCArrayExt<CCNode*>(this->getButtonMenu()->getChildren())) {
+            if (auto item = typeinfo_cast<CCMenuItem*>(child)) {
+                item->setEnabled(enabled);
+            }
+        }
     }
 
-    void onToggle(CCObject* sender) {}
+    void onCommit() override {}
+    void onResetToDefault() override {}
 
 public:
+    std::shared_ptr<LinkAccountSetting> getSetting() const {
+        return std::static_pointer_cast<LinkAccountSetting>(SettingNodeV3::getSetting());
+    }
+
+    bool hasUncommittedChanges() const override {
+        return false;
+    }
+
+    bool hasNonDefaultValue() const override {
+        return false;
+    }
+
     static LinkAccountSettingNode* create(std::shared_ptr<LinkAccountSetting> setting, float width) {
         auto ret = new LinkAccountSettingNode();
         if (ret->init(std::move(setting), width)) {
