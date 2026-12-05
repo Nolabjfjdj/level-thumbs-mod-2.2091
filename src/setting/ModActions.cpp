@@ -1,4 +1,6 @@
 #include <utility>
+#include <charconv>
+#include <Geode/utils/file.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/SettingV3.hpp>
 #include <Geode/ui/Layout.hpp>
@@ -51,10 +53,56 @@ struct geode::SettingTypeForValueType<MyCustomEnum> {
 
 class ModActionSettingNode : public SettingValueNodeV3<ModActionSetting> {
 protected:
+    TextInput* m_levelIDInput = nullptr;
+    TaskHolder<file::PickResult> m_filePicker;
 
     bool init(std::shared_ptr<ModActionSetting> setting, float width) {
         if (!SettingValueNodeV3::init(std::move(setting), width))
             return false;
+
+        m_levelIDInput = TextInput::create(100, "Level ID", "bigFont.fnt");
+        m_levelIDInput->setFilter("0123456789");
+
+        auto addLevelButton = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("Add Level"),
+            [this](auto) {
+                auto levelText = m_levelIDInput->getString();
+                int32_t levelID = 0;
+                auto [end, error] = std::from_chars(levelText.data(), levelText.data() + levelText.size(), levelID);
+                if (levelText.empty() || error != std::errc{} || end != levelText.data() + levelText.size() || levelID <= 0) {
+                    FLAlertLayer::create("Invalid Level ID", "Enter a valid positive Level ID first.", "OK")->show();
+                    return;
+                }
+
+                file::FilePickOptions options;
+                options.filters.push_back({"Images", {"*.png", "*.jpg", "*.jpeg", "*.webp"}});
+
+                m_filePicker.spawn(
+                    file::pick(file::PickMode::OpenFile, std::move(options)),
+                    [this, levelID](file::PickResult result) {
+                        if (!result) {
+                            FLAlertLayer::create("Import Failed", fmt::format("Unable to open the file picker: {}", result.unwrapErr()), "OK")->show();
+                            return;
+                        }
+
+                        auto pickedPath = std::move(result).unwrap();
+                        if (!pickedPath) return;
+
+                        auto importResult = ThumbnailManager::get().importCustomThumbnail(levelID, *pickedPath);
+                        if (!importResult) {
+                            FLAlertLayer::create("Import Failed", importResult.unwrapErr(), "OK")->show();
+                            return;
+                        }
+
+                        m_levelIDInput->setString("");
+                        Notification::create(
+                            fmt::format("Custom banner saved for level {}", levelID),
+                            NotificationIcon::Success
+                        )->show();
+                    }
+                );
+            }
+        );
 
         auto cacheButtonSpr = ButtonSprite::create("Clear Cache");
         auto cacheButton = CCMenuItemExt::createSpriteExtra(cacheButtonSpr, [](auto){
@@ -69,6 +117,8 @@ protected:
             geode::Notification::create("Logged Out",geode::NotificationIcon::Success)->show();
         });
 
+        this->getButtonMenu()->addChild(m_levelIDInput);
+        this->getButtonMenu()->addChild(addLevelButton);
         this->getButtonMenu()->addChild(cacheButton);
         if (Mod::get()->getSaveContainer().contains("token")) this->getButtonMenu()->addChild(logoutButton);
         this->getNameLabel()->setVisible(false);
