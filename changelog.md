@@ -1,3 +1,7 @@
+# v2.6.2
+- Added custom level banners through the Add Level setting, with image import from device files.
+- Updated the mod title and description credit.
+
 # v2.6.1
 - Fixed the error message for bans not showing the full message
 - Fixed Eclipse Menu integration not detecting certain mods
