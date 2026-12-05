@@ -4,11 +4,70 @@
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/SettingV3.hpp>
 #include <Geode/ui/Layout.hpp>
+#include <Geode/ui/Popup.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/cocos.hpp>
 #include "../managers/ThumbnailManager.hpp"
 
 using namespace geode::prelude;
+
+class CreatedLevelPickerPopup : public Popup {
+protected:
+    std::function<void(GJGameLevel*)> m_onSelect;
+
+    bool init(std::function<void(GJGameLevel*)> onSelect) {
+        if (!Popup::init(320.f, 260.f)) return false;
+        m_onSelect = std::move(onSelect);
+        this->setTitle("Choose Created Level");
+
+        auto levels = LocalLevelManager::sharedState()->m_localLevels;
+        if (!levels || levels->count() == 0) {
+            auto emptyLabel = CCLabelBMFont::create("No created levels found", "bigFont.fnt");
+            emptyLabel->setScale(0.45f);
+            this->addChildAtPosition(emptyLabel, Anchor::Center);
+            return true;
+        }
+
+        auto scroll = ScrollLayer::create({280.f, 190.f});
+        scroll->m_contentLayer->setLayout(
+            ColumnLayout::create()
+                ->setGap(5.f)
+                ->setAxisReverse(true)
+                ->setAutoGrowAxis(scroll->getContentHeight())
+        );
+
+        for (unsigned int index = 0; index < levels->count(); index++) {
+            auto level = typeinfo_cast<GJGameLevel*>(levels->objectAtIndex(index));
+            if (!level) continue;
+
+            auto title = level->m_levelName.empty() ? "Untitled level" : std::string(level->m_levelName.c_str());
+            auto rowButton = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create(title, 220.f, 0, 0.6f, true),
+                [this, level](auto) {
+                    if (m_onSelect) m_onSelect(level);
+                    this->onClose(nullptr);
+                }
+            );
+            scroll->m_contentLayer->addChild(rowButton);
+        }
+
+        scroll->m_contentLayer->updateLayout();
+        this->addChildAtPosition(scroll, Anchor::Center, {0.f, -8.f});
+        return true;
+    }
+
+public:
+    static CreatedLevelPickerPopup* create(std::function<void(GJGameLevel*)> onSelect) {
+        auto ret = new CreatedLevelPickerPopup();
+        if (ret->init(std::move(onSelect))) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
 
 enum class MyCustomEnum {
     ValidEnumValue,
@@ -56,6 +115,32 @@ protected:
     TextInput* m_levelIDInput = nullptr;
     TaskHolder<file::PickResult> m_filePicker;
 
+    void pickImageForLevel(int32_t levelID) {
+        file::FilePickOptions options;
+        options.filters.push_back({"Images", {"*.png", "*.jpg", "*.jpeg", "*.webp"}});
+
+        m_filePicker.spawn(
+            file::pick(file::PickMode::OpenFile, std::move(options)),
+            [this, levelID](file::PickResult result) {
+                if (!result) {
+                    FLAlertLayer::create("Import Failed", fmt::format("Unable to open the file picker: {}", result.unwrapErr()), "OK")->show();
+                    return;
+                }
+
+                auto pickedPath = std::move(result).unwrap();
+                if (!pickedPath) return;
+
+                auto importResult = ThumbnailManager::get().importCustomThumbnail(levelID, *pickedPath);
+                if (!importResult) {
+                    FLAlertLayer::create("Import Failed", importResult.unwrapErr(), "OK")->show();
+                    return;
+                }
+
+                Notification::create("Custom banner saved", NotificationIcon::Success)->show();
+            }
+        );
+    }
+
     bool init(std::shared_ptr<ModActionSetting> setting, float width) {
         if (!SettingValueNodeV3::init(std::move(setting), width))
             return false;
@@ -74,33 +159,19 @@ protected:
                     return;
                 }
 
-                file::FilePickOptions options;
-                options.filters.push_back({"Images", {"*.png", "*.jpg", "*.jpeg", "*.webp"}});
+                this->pickImageForLevel(levelID);
+                m_levelIDInput->setString("");
+            }
+        );
 
-                m_filePicker.spawn(
-                    file::pick(file::PickMode::OpenFile, std::move(options)),
-                    [this, levelID](file::PickResult result) {
-                        if (!result) {
-                            FLAlertLayer::create("Import Failed", fmt::format("Unable to open the file picker: {}", result.unwrapErr()), "OK")->show();
-                            return;
-                        }
-
-                        auto pickedPath = std::move(result).unwrap();
-                        if (!pickedPath) return;
-
-                        auto importResult = ThumbnailManager::get().importCustomThumbnail(levelID, *pickedPath);
-                        if (!importResult) {
-                            FLAlertLayer::create("Import Failed", importResult.unwrapErr(), "OK")->show();
-                            return;
-                        }
-
-                        m_levelIDInput->setString("");
-                        Notification::create(
-                            fmt::format("Custom banner saved for level {}", levelID),
-                            NotificationIcon::Success
-                        )->show();
-                    }
-                );
+        auto chooseCreatedButton = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("Choose Created Level"),
+            [this](auto) {
+                auto popup = CreatedLevelPickerPopup::create([this](GJGameLevel* level) {
+                    if (!level) return;
+                    this->pickImageForLevel(ThumbnailManager::getThumbnailID(level));
+                });
+                if (popup) popup->show();
             }
         );
 
@@ -119,6 +190,7 @@ protected:
 
         this->getButtonMenu()->addChild(m_levelIDInput);
         this->getButtonMenu()->addChild(addLevelButton);
+        this->getButtonMenu()->addChild(chooseCreatedButton);
         this->getButtonMenu()->addChild(cacheButton);
         if (Mod::get()->getSaveContainer().contains("token")) this->getButtonMenu()->addChild(logoutButton);
         this->getNameLabel()->setVisible(false);
