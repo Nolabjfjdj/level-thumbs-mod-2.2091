@@ -1,3 +1,7 @@
+# v2.6.3
+- Added a picker for locally created levels, including levels that have not been uploaded.
+- Restored the original mod name and kept the custom credit in the description.
+
 # v2.6.2
 - Added custom level banners through the Add Level setting, with image import from device files.
 - Updated the mod title and description credit.
