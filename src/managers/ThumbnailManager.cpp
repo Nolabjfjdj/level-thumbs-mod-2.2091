@@ -272,13 +272,29 @@ ThumbnailManager::CacheState ThumbnailManager::getCacheState(int32_t levelID, Qu
     return CacheState::NotCached;
 }
 
+int32_t ThumbnailManager::getThumbnailID(GJGameLevel* level) {
+    if (!level) return 0;
+
+    if (level->m_levelType != GJLevelType::Editor) {
+        return level->m_levelID;
+    }
+
+    uint32_t hash = 2166136261u;
+    auto backupID = std::string(level->m_autoBackupID.c_str());
+    for (unsigned char character : backupID) {
+        hash = (hash ^ character) * 16777619u;
+    }
+
+    return -1 - static_cast<int32_t>(hash & 0x7ffffffeu);
+}
+
 asp::fs::Path ThumbnailManager::getCustomThumbnailPath(int32_t levelID) {
     return Mod::get()->getSaveDir() / "custom-thumbnails" / fmt::format("{}.img", levelID);
 }
 
 Result<> ThumbnailManager::importCustomThumbnail(int32_t levelID, asp::fs::PathView source) {
-    if (levelID <= 0) {
-        return Err("The Level ID must be a positive number");
+    if (levelID == 0) {
+        return Err("The level identifier is invalid");
     }
 
     auto data = file::readBinary(source);
