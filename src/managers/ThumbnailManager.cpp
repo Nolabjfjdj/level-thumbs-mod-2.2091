@@ -97,6 +97,41 @@ ThumbnailManager::FetchFuture ThumbnailManager::fetchThumbnail(int32_t levelID, 
         }
     }
 
+    auto customPath = getCustomThumbnailPath(levelID);
+    if (asp::fs::exists(customPath)) {
+        auto img = co_await async::runtime().spawnBlocking<CCImage*>([customPath] {
+            auto data = file::readBinary(customPath);
+            if (!data) return static_cast<CCImage*>(nullptr);
+            auto bytes = std::move(data).unwrap();
+            if (bytes.empty()) return static_cast<CCImage*>(nullptr);
+            return decodeImage(std::move(bytes));
+        });
+
+        if (!img) {
+            co_return Err("Failed to decode custom thumbnail");
+        }
+
+        auto [tx, rx] = arc::oneshot::channel<FetchResult>();
+        queueInMainThread([
+            this, img,
+            levelID, quality,
+            tx = std::move(tx)
+        ]() mutable {
+            this->createTexture(
+                img,
+                levelID, quality,
+                std::move(tx)
+            );
+        });
+
+        auto customRes = co_await rx.recv();
+        if (!customRes) {
+            co_return Err("Failed to create texture from custom thumbnail");
+        }
+
+        co_return std::move(customRes).unwrap();
+    }
+
     // check file cache
 #ifndef DISABLE_FILE_CACHING
     bool inFileCache = false;
@@ -222,6 +257,10 @@ ThumbnailManager::CacheState ThumbnailManager::getCacheState(int32_t levelID, Qu
         }
     }
 
+    if (asp::fs::exists(getCustomThumbnailPath(levelID))) {
+        return CacheState::SavedOnDisk;
+    }
+
     // check disk cache
 #ifndef DISABLE_FILE_CACHING
     std::shared_lock lock(m_fileCacheMutex);
@@ -231,6 +270,45 @@ ThumbnailManager::CacheState ThumbnailManager::getCacheState(int32_t levelID, Qu
 #endif
 
     return CacheState::NotCached;
+}
+
+asp::fs::Path ThumbnailManager::getCustomThumbnailPath(int32_t levelID) {
+    return Mod::get()->getSaveDir() / "custom-thumbnails" / fmt::format("{}.img", levelID);
+}
+
+Result<> ThumbnailManager::importCustomThumbnail(int32_t levelID, asp::fs::PathView source) {
+    if (levelID <= 0) {
+        return Err("The Level ID must be a positive number");
+    }
+
+    auto data = file::readBinary(source);
+    if (!data) {
+        return Err(fmt::format("Unable to read the selected image: {}", data.unwrapErr()));
+    }
+
+    auto bytes = std::move(data).unwrap();
+    if (bytes.empty()) {
+        return Err("The selected image is empty");
+    }
+
+    auto validationImage = decodeImage(bytes);
+    if (!validationImage) {
+        return Err("The selected file is not a supported image");
+    }
+    delete validationImage;
+
+    auto directory = Mod::get()->getSaveDir() / "custom-thumbnails";
+    if (auto result = file::createDirectoryAll(directory); !result) {
+        return Err(fmt::format("Unable to create the custom thumbnails folder: {}", result.unwrapErr()));
+    }
+
+    auto path = getCustomThumbnailPath(levelID);
+    if (auto result = file::writeBinary(path, bytes); !result) {
+        return Err(fmt::format("Unable to save the custom thumbnail: {}", result.unwrapErr()));
+    }
+
+    purgeRuntimeCache();
+    return Ok();
 }
 
 std::string ThumbnailManager::getThumbnailUrl(int32_t levelID, Quality quality) {
