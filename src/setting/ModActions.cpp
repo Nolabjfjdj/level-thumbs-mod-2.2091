@@ -43,7 +43,7 @@ protected:
 
             auto title = level->m_levelName.empty() ? "Untitled level" : std::string(level->m_levelName.c_str());
             auto rowButton = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create(title, 220.f, 0, 0.6f, true),
+                ButtonSprite::create(title.c_str(), 220, 0, 0.6f, true),
                 [this, level](auto) {
                     if (m_onSelect) m_onSelect(level);
                     this->onClose(nullptr);
