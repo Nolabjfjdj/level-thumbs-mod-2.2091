@@ -162,14 +162,12 @@
         "link-account": {
             "name": "Link Account",
             "description": "acc link",
-            "type": "custom:link-account",
-            "default": {}
+            "type": "custom:link-account"
         },
         "mod-actions": {
             "name": "Mod Actions",
             "description": "mod related actions",
-            "type": "custom:mod-actions",
-            "default": {}
+            "type": "custom:mod-actions"
         }
     },
     "dependencies": {
