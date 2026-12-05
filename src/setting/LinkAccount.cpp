@@ -100,13 +100,6 @@ protected:
 
     void updateState(CCNode* invoker) override {
         SettingNodeV3::updateState(invoker);
-        auto enabled = this->getSetting()->shouldEnable();
-        m_linkTokenInput->setEnabled(enabled);
-        for (auto child : CCArrayExt<CCNode*>(this->getButtonMenu()->getChildren())) {
-            if (auto item = typeinfo_cast<CCMenuItem*>(child)) {
-                item->setEnabled(enabled);
-            }
-        }
     }
 
     void onCommit() override {}
