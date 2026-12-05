@@ -6,16 +6,16 @@
         "mac": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v2.6.1",
+    "version": "v2.6.2",
     "id": "cdc.level_thumbnails",
-    "name": "Level Thumbnails",
+    "name": "Level Thumbnails fix",
     "developer": "cdc",
     "links": {
         "homepage": "https://levelthumbs.prevter.me",
         "community": "https://discord.gg/GuagJDsqds",
         "source": "https://github.com/Level-Thumbnails/level-thumbs-mod"
     },
-    "description": "Adds thumbnails to levels in search.",
+    "description": "Level Thumbnails fix, by MRBANE 415 (Mister Banane 415).",
     "resources": {
         "sprites": [
             "resources/noThumb.png"
