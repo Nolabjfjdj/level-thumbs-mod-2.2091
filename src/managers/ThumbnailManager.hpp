@@ -40,6 +40,7 @@ public:
     CacheState getCacheState(int32_t levelID, Quality quality = Quality::High);
 
     static std::string getThumbnailUrl(int32_t levelID, Quality quality = Quality::High);
+    static int32_t getThumbnailID(GJGameLevel* level);
     static asp::fs::Path getCustomThumbnailPath(int32_t levelID);
     geode::Result<> importCustomThumbnail(int32_t levelID, asp::fs::PathView source);
     static asp::fs::Path getThumbnailPath(int32_t levelID, Quality quality = Quality::High);
