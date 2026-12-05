@@ -174,23 +174,20 @@ class $modify(ThumbnailLevelCell, LevelCell) {
         this->removeLoadingIndicators();
     }
 
-    $override void loadCustomLevelCell() {
-        LevelCell::loadCustomLevelCell();
-        if (!Settings::showInBrowser()) {
-            return;
-        }
+    void loadThumbnailForLevel(int32_t thumbnailID, bool allowDownload) {
+        auto customPath = ThumbnailManager::getCustomThumbnailPath(thumbnailID);
+        if (!allowDownload && !asp::fs::exists(customPath)) return;
 
-        auto fields = m_fields.self();
-        if (auto cached = ThumbnailManager::get().getThumbnail(m_level->m_levelID, ThumbnailManager::Quality::Small)) {
+        if (auto cached = ThumbnailManager::get().getThumbnail(thumbnailID, ThumbnailManager::Quality::Small)) {
             this->onDownloadSuccess(std::move(cached).value());
             return;
         }
 
-        // update progress at the beginning of the download to not have instant downloads look weird
+        auto fields = m_fields.self();
         this->updateProgressLabel(0);
         fields->m_fetchListener.spawn(
             ThumbnailManager::get().fetchThumbnail(
-                m_level->m_levelID,
+                thumbnailID,
                 ThumbnailManager::Quality::Small,
                 [this, token = std::weak_ptr(fields->m_cancelToken)](web::WebProgress const& progress) {
                     if (token.expired()) return;
@@ -205,5 +202,20 @@ class $modify(ThumbnailLevelCell, LevelCell) {
                 }
             }
         );
+    }
+
+    $override void loadLocalLevelCell() {
+        LevelCell::loadLocalLevelCell();
+        if (!m_level || m_level->m_levelType != GJLevelType::Editor) return;
+        this->loadThumbnailForLevel(ThumbnailManager::getThumbnailID(m_level), false);
+    }
+
+    $override void loadCustomLevelCell() {
+        LevelCell::loadCustomLevelCell();
+        if (!Settings::showInBrowser()) {
+            return;
+        }
+
+        this->loadThumbnailForLevel(ThumbnailManager::get().getThumbnailID(m_level), true);
     }
 };
