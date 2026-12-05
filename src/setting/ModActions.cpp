@@ -69,25 +69,7 @@ public:
     }
 };
 
-enum class MyCustomEnum {
-    ValidEnumValue,
-    OtherValidEnumValue,
-};
-
-template <>
-struct matjson::Serialize<MyCustomEnum> {
-    static Result<MyCustomEnum> fromJson(const Value& value) {
-        return Ok(MyCustomEnum{});
-    }
-    static Value toJson(const MyCustomEnum& user) {
-        return makeObject({});
-    }
-};
-
-class ModActionSetting : public SettingBaseValueV3<MyCustomEnum> {
-protected:
-    bool m_splorgy = false;
-
+class ModActionSetting : public SettingV3 {
 public:
     static Result<std::shared_ptr<SettingV3>> parse(
         std::string const& key,
@@ -96,24 +78,109 @@ public:
     ) {
         auto res = std::make_shared<ModActionSetting>();
         auto root = checkJson(json, "ModActionSetting");
-        res->parseBaseProperties(key, modID, root);
-        root.has("splorgy").into(res->m_splorgy);
+        res->init(key, modID, root);
+        res->parseNameAndDescription(root);
+        res->parseEnableIf(root);
         root.checkUnknownKeys();
         return root.ok(std::static_pointer_cast<SettingV3>(res));
     }
 
+    bool load(matjson::Value const& json) override {
+        return true;
+    }
+
+    bool save(matjson::Value& json) const override {
+        return true;
+    }
+
+    bool isDefaultValue() const override {
+        return true;
+    }
+
+    void reset() override {}
+
     SettingNodeV3* createNode(float width) override;
 };
 
-template <>
-struct geode::SettingTypeForValueType<MyCustomEnum> {
-    using SettingType = ModActionSetting;
-};
-
-class ModActionSettingNode : public SettingValueNodeV3<ModActionSetting> {
+class ModActionSettingNode : public SettingNodeV3 {
 protected:
     TextInput* m_levelIDInput = nullptr;
     TaskHolder<file::PickResult> m_filePicker;
+
+    bool init(std::shared_ptr<ModActionSetting> setting, float width) {
+        if (!SettingNodeV3::init(setting, width))
+            return false;
+
+        m_levelIDInput = TextInput::create(100, "Level ID", "bigFont.fnt");
+        m_levelIDInput->setFilter("0123456789");
+
+        auto addLevelButton = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("Add Level"),
+            [this](auto) {
+                auto levelText = m_levelIDInput->getString();
+                int32_t levelID = 0;
+                auto [end, error] = std::from_chars(levelText.data(), levelText.data() + levelText.size(), levelID);
+                if (levelText.empty() || error != std::errc{} || end != levelText.data() + levelText.size() || levelID <= 0) {
+                    FLAlertLayer::create("Invalid Level ID", "Enter a valid positive Level ID first.", "OK")->show();
+                    return;
+                }
+                this->pickImageForLevel(levelID);
+                m_levelIDInput->setString("");
+            }
+        );
+
+        auto chooseCreatedButton = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("My Levels"),
+            [this](auto) {
+                auto popup = CreatedLevelPickerPopup::create([this](GJGameLevel* level) {
+                    if (!level) return;
+                    this->pickImageForLevel(ThumbnailManager::getThumbnailID(level));
+                });
+                if (popup) popup->show();
+            }
+        );
+
+        auto cacheButton = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("Clear Cache"),
+            [](auto) {
+                ThumbnailManager::get().purgeCaches();
+                Notification::create("Cache Cleared", NotificationIcon::Success)->show();
+            }
+        );
+
+        auto logoutButton = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("Log Out"),
+            [this](auto button) {
+                Mod::get()->getSaveContainer().erase("token");
+                button->removeFromParent();
+                this->getButtonMenu()->updateLayout();
+                Notification::create("Logged Out", NotificationIcon::Success)->show();
+            }
+        );
+
+        this->getButtonMenu()->addChild(m_levelIDInput);
+        this->getButtonMenu()->addChild(addLevelButton);
+        this->getButtonMenu()->addChild(chooseCreatedButton);
+        this->getButtonMenu()->addChild(cacheButton);
+        if (Mod::get()->getSaveContainer().contains("token")) this->getButtonMenu()->addChild(logoutButton);
+
+        this->getNameLabel()->setVisible(false);
+        this->getDescriptionButton()->setVisible(false);
+
+        auto layout = AxisLayout::create(Axis::Row);
+        layout->setAxisReverse(false);
+        layout->setAutoGrowAxis(1.f);
+        layout->setGap(10.f);
+        this->getButtonMenu()->setContentWidth(width);
+        this->getButtonMenu()->setLayout(layout);
+        this->getButtonMenu()->updateLayout();
+        this->getButtonMenu()->setScale(0.7f);
+        this->getButtonMenu()->setAnchorPoint({0.5f, 0.5f});
+        this->getButtonMenu()->setPositionX(width / 2);
+
+        this->updateState(nullptr);
+        return true;
+    }
 
     void pickImageForLevel(int32_t levelID) {
         file::FilePickOptions options;
@@ -141,84 +208,33 @@ protected:
         );
     }
 
-    bool init(std::shared_ptr<ModActionSetting> setting, float width) {
-        if (!SettingValueNodeV3::init(std::move(setting), width))
-            return false;
-
-        m_levelIDInput = TextInput::create(100, "Level ID", "bigFont.fnt");
-        m_levelIDInput->setFilter("0123456789");
-
-        auto addLevelButton = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Add Level"),
-            [this](auto) {
-                auto levelText = m_levelIDInput->getString();
-                int32_t levelID = 0;
-                auto [end, error] = std::from_chars(levelText.data(), levelText.data() + levelText.size(), levelID);
-                if (levelText.empty() || error != std::errc{} || end != levelText.data() + levelText.size() || levelID <= 0) {
-                    FLAlertLayer::create("Invalid Level ID", "Enter a valid positive Level ID first.", "OK")->show();
-                    return;
-                }
-
-                this->pickImageForLevel(levelID);
-                m_levelIDInput->setString("");
-            }
-        );
-
-        auto chooseCreatedButton = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("My Levels"),
-            [this](auto) {
-                auto popup = CreatedLevelPickerPopup::create([this](GJGameLevel* level) {
-                    if (!level) return;
-                    this->pickImageForLevel(ThumbnailManager::getThumbnailID(level));
-                });
-                if (popup) popup->show();
-            }
-        );
-
-        auto cacheButtonSpr = ButtonSprite::create("Clear Cache");
-        auto cacheButton = CCMenuItemExt::createSpriteExtra(cacheButtonSpr, [](auto){
-            ThumbnailManager::get().purgeCaches();
-            geode::Notification::create("Cache Cleared",geode::NotificationIcon::Success)->show();
-        });
-        auto logoutButtonSpr = ButtonSprite::create("Log Out");
-        auto logoutButton = CCMenuItemExt::createSpriteExtra(logoutButtonSpr, [this](auto button){
-            Mod::get()->getSaveContainer().erase("token");
-            button->removeFromParent();
-            this->getButtonMenu()->updateLayout();
-            geode::Notification::create("Logged Out",geode::NotificationIcon::Success)->show();
-        });
-
-        this->getButtonMenu()->addChild(m_levelIDInput);
-        this->getButtonMenu()->addChild(addLevelButton);
-        this->getButtonMenu()->addChild(chooseCreatedButton);
-        this->getButtonMenu()->addChild(cacheButton);
-        if (Mod::get()->getSaveContainer().contains("token")) this->getButtonMenu()->addChild(logoutButton);
-        this->getNameLabel()->setVisible(false);
-        this->getDescriptionButton()->setVisible(false);
-
-        auto layout = AxisLayout::create(Axis::Row);
-        layout->setAxisReverse(false);
-        layout->setAutoGrowAxis(1.f);
-        layout->setGap(10.f);
-        this->getButtonMenu()->setContentWidth(width);
-        this->getButtonMenu()->setLayout(layout);
-        this->getButtonMenu()->updateLayout();
-        this->getButtonMenu()->setScale(0.7f);
-        this->getButtonMenu()->setAnchorPoint({0.5f,0.5f});
-        this->getButtonMenu()->setPositionX(width/2);
-
-        this->updateState(nullptr);
-
-        return true;
-    }
-
     void updateState(CCNode* invoker) override {
-        SettingValueNodeV3::updateState(invoker);
+        SettingNodeV3::updateState(invoker);
+        auto enabled = this->getSetting()->shouldEnable();
+        m_levelIDInput->setEnabled(enabled);
+        for (auto child : CCArrayExt<CCNode*>(this->getButtonMenu()->getChildren())) {
+            if (auto item = typeinfo_cast<CCMenuItem*>(child)) {
+                item->setEnabled(enabled);
+            }
+        }
     }
 
-    void onToggle(CCObject* sender) {}
+    void onCommit() override {}
+    void onResetToDefault() override {}
 
 public:
+    std::shared_ptr<ModActionSetting> getSetting() const {
+        return std::static_pointer_cast<ModActionSetting>(SettingNodeV3::getSetting());
+    }
+
+    bool hasUncommittedChanges() const override {
+        return false;
+    }
+
+    bool hasNonDefaultValue() const override {
+        return false;
+    }
+
     static ModActionSettingNode* create(std::shared_ptr<ModActionSetting> setting, float width) {
         auto ret = new ModActionSettingNode();
         if (ret->init(std::move(setting), width)) {
