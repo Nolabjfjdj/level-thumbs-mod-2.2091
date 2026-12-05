@@ -165,7 +165,7 @@ protected:
         );
 
         auto chooseCreatedButton = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Choose Created Level"),
+            ButtonSprite::create("My Levels"),
             [this](auto) {
                 auto popup = CreatedLevelPickerPopup::create([this](GJGameLevel* level) {
                     if (!level) return;
