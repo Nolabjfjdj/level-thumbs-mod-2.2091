@@ -1,5 +1,6 @@
 #include <Geode/modify/LevelCell.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <asp/fs.hpp>
 
 #include "../managers/SettingsManager.hpp"
 #include "../managers/ThumbnailManager.hpp"
