@@ -164,10 +164,25 @@
             "description": "acc link",
             "type": "custom:link-account"
         },
-        "mod-actions": {
-            "name": "Mod Actions",
-            "description": "mod related actions",
-            "type": "custom:mod-actions"
+        "add-level-action": {
+            "name": "Add Level",
+            "type": "custom:mod-actions",
+            "action": "add-level"
+        },
+        "my-levels-action": {
+            "name": "My Levels",
+            "type": "custom:mod-actions",
+            "action": "my-levels"
+        },
+        "clear-cache-action": {
+            "name": "Clear Cache",
+            "type": "custom:mod-actions",
+            "action": "clear-cache"
+        },
+        "logout-action": {
+            "name": "Log Out",
+            "type": "custom:mod-actions",
+            "action": "logout"
         }
     },
     "dependencies": {
