@@ -36,32 +36,30 @@ public:
 class LinkAccountSettingNode : public SettingNodeV3 {
 protected:
     TextInput* m_linkTokenInput = nullptr;
+    CCMenuItemSpriteExtra* m_linkButton = nullptr;
     TaskHolder<AuthManager::LinkResult> m_linkListener;
 
     bool init(std::shared_ptr<LinkAccountSetting> setting, float width) {
         if (!SettingNodeV3::init(setting, width))
             return false;
 
-        m_linkTokenInput = TextInput::create(150, "Link secret...", "bigFont.fnt");
+        m_linkTokenInput = TextInput::create(125, "Link secret...", "bigFont.fnt");
         m_linkTokenInput->setFilter("QWERTYUIOPASDFGHJKLZXCVBNMqwertyuiopasdfghjklzxcvbnm1234567890_-.");
 
-        auto linkButton = CCMenuItemSpriteExtra::create(
+        m_linkButton = CCMenuItemSpriteExtra::create(
             ButtonSprite::create("Link"),
             this,
             menu_selector(LinkAccountSettingNode::onLinkButton)
         );
 
-        this->getButtonMenu()->addChild(m_linkTokenInput);
-        this->getButtonMenu()->addChild(linkButton);
-
-        auto layout = AxisLayout::create(Axis::Row);
-        layout->setAxisReverse(false);
-        layout->setAutoGrowAxis(1.f);
-        layout->setGap(10.f);
-        this->getButtonMenu()->setContentWidth(width * 0.55f);
-        this->getButtonMenu()->setLayout(layout);
-        this->getButtonMenu()->updateLayout();
-        this->getButtonMenu()->setScale(0.7f);
+        auto menu = this->getButtonMenu();
+        menu->addChild(m_linkTokenInput);
+        menu->addChild(m_linkButton);
+        auto layout = RowLayout::create();
+        layout->setGap(8.f);
+        menu->setContentWidth(width * 0.8f);
+        menu->setLayout(layout);
+        menu->updateLayout();
 
         this->updateState(nullptr);
         return true;
@@ -93,6 +91,8 @@ protected:
 
     void updateState(CCNode* invoker) override {
         SettingNodeV3::updateState(invoker);
+        auto enabled = this->getSetting()->shouldEnable();
+        m_linkButton->setEnabled(enabled);
     }
 
     void onCommit() override {}
