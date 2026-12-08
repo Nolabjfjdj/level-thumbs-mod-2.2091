@@ -72,6 +72,8 @@ public:
 
 class ModActionSetting : public SettingV3 {
 public:
+    std::string m_action;
+
     static Result<std::shared_ptr<SettingV3>> parse(
         std::string const& key,
         std::string const& modID,
@@ -82,6 +84,7 @@ public:
         res->init(key, modID, root);
         res->parseNameAndDescription(root);
         res->parseEnableIf(root);
+        root.has("action").into(res->m_action);
         root.checkUnknownKeys();
         return root.ok(std::static_pointer_cast<SettingV3>(res));
     }
@@ -96,61 +99,61 @@ public:
 class ModActionSettingNode : public SettingNodeV3 {
 protected:
     TextInput* m_levelIDInput = nullptr;
+    CCMenuItemSpriteExtra* m_actionButton = nullptr;
     TaskHolder<file::PickResult> m_filePicker;
 
     bool init(std::shared_ptr<ModActionSetting> setting, float width) {
         if (!SettingNodeV3::init(setting, width))
             return false;
 
-        m_levelIDInput = TextInput::create(100, "Level ID", "bigFont.fnt");
-        m_levelIDInput->setFilter("0123456789");
+        auto menu = this->getButtonMenu();
+        auto action = setting->m_action;
 
-        auto addLevelButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("Add Level"),
-            this,
-            menu_selector(ModActionSettingNode::onAddLevel)
-        );
-
-        auto chooseCreatedButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("My Levels"),
-            this,
-            menu_selector(ModActionSettingNode::onChooseCreatedLevel)
-        );
-
-        auto cacheButton = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("Clear Cache"),
-            this,
-            menu_selector(ModActionSettingNode::onClearCache)
-        );
-
-        this->getButtonMenu()->addChild(m_levelIDInput);
-        this->getButtonMenu()->addChild(addLevelButton);
-        this->getButtonMenu()->addChild(chooseCreatedButton);
-        this->getButtonMenu()->addChild(cacheButton);
-
-        if (Mod::get()->getSaveContainer().contains("token")) {
-            auto logoutButton = CCMenuItemSpriteExtra::create(
-                ButtonSprite::create("Log Out"),
+        if (action == "add-level") {
+            m_levelIDInput = TextInput::create(105, "Level ID", "bigFont.fnt");
+            m_levelIDInput->setFilter("0123456789");
+            m_actionButton = CCMenuItemSpriteExtra::create(
+                ButtonSprite::create("Add Level"),
                 this,
-                menu_selector(ModActionSettingNode::onLogout)
+                menu_selector(ModActionSettingNode::onAddLevel)
             );
-            this->getButtonMenu()->addChild(logoutButton);
+            menu->addChild(m_levelIDInput);
+            menu->addChild(m_actionButton);
+            auto layout = RowLayout::create();
+            layout->setGap(8.f);
+            menu->setContentWidth(width * 0.85f);
+            menu->setLayout(layout);
+            menu->updateLayout();
+        } else {
+            if (action == "my-levels") {
+                m_actionButton = CCMenuItemSpriteExtra::create(
+                    ButtonSprite::create("My Levels"),
+                    this,
+                    menu_selector(ModActionSettingNode::onChooseCreatedLevel)
+                );
+            } else if (action == "clear-cache") {
+                m_actionButton = CCMenuItemSpriteExtra::create(
+                    ButtonSprite::create("Clear Cache"),
+                    this,
+                    menu_selector(ModActionSettingNode::onClearCache)
+                );
+            } else if (action == "logout" && Mod::get()->getSaveContainer().contains("token")) {
+                m_actionButton = CCMenuItemSpriteExtra::create(
+                    ButtonSprite::create("Log Out"),
+                    this,
+                    menu_selector(ModActionSettingNode::onLogout)
+                );
+            }
+
+            if (m_actionButton) {
+                menu->addChildAtPosition(m_actionButton, Anchor::Center);
+                menu->setContentWidth(100.f);
+                menu->updateLayout();
+            }
         }
 
         this->getNameLabel()->setVisible(false);
         this->getDescriptionButton()->setVisible(false);
-
-        auto layout = AxisLayout::create(Axis::Row);
-        layout->setAxisReverse(false);
-        layout->setAutoGrowAxis(1.f);
-        layout->setGap(10.f);
-        this->getButtonMenu()->setContentWidth(width);
-        this->getButtonMenu()->setLayout(layout);
-        this->getButtonMenu()->updateLayout();
-        this->getButtonMenu()->setScale(0.7f);
-        this->getButtonMenu()->setAnchorPoint({0.5f, 0.5f});
-        this->getButtonMenu()->setPositionX(width / 2);
-
         this->updateState(nullptr);
         return true;
     }
@@ -182,9 +185,7 @@ protected:
 
     void onLogout(CCObject* sender) {
         Mod::get()->getSaveContainer().erase("token");
-        if (auto button = typeinfo_cast<CCNode*>(sender)) {
-            button->removeFromParent();
-        }
+        static_cast<CCNode*>(sender)->removeFromParent();
         this->getButtonMenu()->updateLayout();
         Notification::create("Logged Out", NotificationIcon::Success)->show();
     }
@@ -217,6 +218,10 @@ protected:
 
     void updateState(CCNode* invoker) override {
         SettingNodeV3::updateState(invoker);
+        if (m_actionButton) {
+            auto enabled = this->getSetting()->shouldEnable();
+            m_actionButton->setEnabled(enabled);
+        }
     }
 
     void onCommit() override {}
